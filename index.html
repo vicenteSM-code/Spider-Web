@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Interactive spiderweb that blends Sonic Minds attribute stems over a steady foundation.">
+<title>Attribute Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: slide-style. Left = the web you play with, right = live mix readout. Dark single theme to match the agency slide. */
+:root {
+  --bg: #1b1b1b;
+  --panel: #242424;
+  --line: #3a3a3a;
+  --text: #f1f1f1;
+  --muted: #9a9a9a;
+  --accent: #ffe14d;
+  --font: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+body { padding: 28px 24px 40px; }
+.wrap { max-width: 1240px; margin: 0 auto; }
+h1 { font-weight: 400; font-size: 34px; margin: 0 0 8px; text-wrap: balance; }
+.sub { color: var(--muted); font-size: 20px; margin: 0 0 22px; max-width: 62ch; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 28px; align-items: start; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.card + .card { margin-top: 14px; }
+.label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+button:focus-visible, input:focus-visible, svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.stage { position: relative; padding: 6px; }
+svg { width: 100%; height: auto; display: block; touch-action: none; user-select: none; cursor: pointer; border-radius: 8px; }
+.ring { fill: none; stroke: #5a5a5a; stroke-width: 1; }
+.ring.outer { stroke: #8a8a8a; }
+.axis { stroke: #5a5a5a; stroke-width: 1; }
+.tier { fill: none; stroke: #4a4a4a; stroke-width: 1; stroke-dasharray: 3 5; }
+.tiertxt { fill: #777; font-size: 11px; letter-spacing: .06em; }
+.attr { fill: var(--text); font-size: 16px; letter-spacing: .03em; font-family: var(--font); }
+.attr.on { fill: var(--accent); }
+.val { fill: var(--accent); font-size: 12px; font-variant-numeric: tabular-nums; }
+.shape { fill: rgba(255,225,77,.16); stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.spoke { stroke: var(--accent); stroke-width: 1; opacity: .45; }
+.puck { fill: var(--accent); stroke: var(--bg); stroke-width: 2.5; }
+.handle { cursor: grab; }
+.handle:focus-visible { outline: none; }
+.handle:focus-visible .puck { stroke: #fff; }
+.halo { fill: none; stroke: var(--accent); stroke-width: 2; }
+.core { fill: #777; }
+
+.overlay { position: absolute; inset: 6px; display: grid; place-items: center; background: rgba(27,27,27,.72); border-radius: 8px; text-align: center; padding: 20px; }
+.overlay[hidden] { display: none; }
+.overlay p { margin: 10px 0 0; color: var(--muted); font-size: 15px; max-width: 36ch; }
+.btn { font: inherit; font-size: 16px; color: #1b1b1b; background: var(--accent); border: 0; border-radius: 999px; padding: 12px 30px; cursor: pointer; font-weight: 600; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.ghost { color: var(--text); background: #333; border: 1px solid var(--line); font-weight: 400; font-size: 14px; padding: 8px 16px; }
+
+.blend { font-size: 20px; line-height: 1.3; min-height: 54px; }
+.blend small { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
+.rows { display: grid; gap: 7px; }
+.row { display: grid; grid-template-columns: 112px 1fr; gap: 10px; align-items: center; font-size: 14px; }
+.row span { color: #d4d4d4; }
+.track { height: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.track i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+.row.fixed .track i { background: #8a8a8a; }
+.seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; background: var(--bg); padding: 4px; border-radius: 8px; border: 1px solid var(--line); margin-top: 4px; }
+.seg button { font: inherit; font-size: 13px; color: var(--muted); background: transparent; border: 0; border-radius: 6px; padding: 7px 4px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: #3a3a3a; color: var(--text); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sep { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+.ctrl { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ctrl label { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.ctrl input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+input[type=range] { accent-color: var(--accent); width: 120px; }
+.hint { color: var(--muted); font-size: 13px; margin: 12px 0 0; line-height: 1.45; }
+.bar { display: flex; gap: 5px; margin-top: 12px; }
+.bar b { flex: 1; height: 4px; background: var(--line); border-radius: 2px; }
+.bar b.on { background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .halo { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Attribute Player</h1>
+  <p class="sub">The foundation never stops. Click or drag a point on each axis to set how strong that attribute is. All four stems play together at the levels you set, and the overall energy of the web drives the drums.</p>
+
+  <div class="grid">
+    <div class="card stage">
+      <svg id="web" viewBox="0 0 760 620" tabindex="0" role="application"
+           aria-label="Attribute web. Click or drag along an axis to set the level of Thoughtful, Confident, Informal Playful and Creative."></svg>
+      <div class="overlay" id="overlay">
+        <div>
+          <button class="btn" id="start" type="button" disabled>Loading sounds&hellip;</button>
+          <p id="loadmsg">Fetching stems</p>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <p class="label">Current mix</p>
+        <div class="blend" id="blend">Foundation only</div>
+        <div class="bar" id="beats" aria-hidden="true"></div>
+      </div>
+
+      <div class="card">
+        <p class="label">Mix</p>
+        <div class="rows" id="rows"></div>
+        <hr class="sep">
+        <p class="label" style="margin-bottom:6px">Drums</p>
+        <div class="seg" id="drumseg" role="group" aria-label="Drum intensity">
+          <button type="button" data-d="auto" aria-pressed="true">Auto</button>
+          <button type="button" data-d="off" aria-pressed="false">Off</button>
+          <button type="button" data-d="low" aria-pressed="false">Low</button>
+          <button type="button" data-d="mid" aria-pressed="false">Mid</button>
+          <button type="button" data-d="high" aria-pressed="false">High</button>
+        </div>
+        <hr class="sep">
+        <div class="ctrl">
+          <button class="btn ghost" id="stop" type="button">Pause</button>
+          <button class="btn ghost" id="clear" type="button">Clear web</button>
+          <label for="sd-on"><input type="checkbox" id="sd-on" checked> Sound design</label>
+          <label for="fx-on"><input type="checkbox" id="fx-on" checked> Transition FX</label>
+          <label for="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.75"></label>
+        </div>
+        <p class="hint">Click anywhere near an axis to place its point, then drag to adjust. Points stay where you leave them. Tab to a point and use the arrow keys for fine steps (Shift for bigger ones). When a different attribute becomes the strongest, the transition effect fires.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var NS = "http://www.w3.org/2000/svg";
+  var W = 760, H = 620, CX = 380, CY = 310, R = 210;
+  var BPM = 90, LOOP = 21.3333333;
+
+  // up, right, down, left. Opposites: Thoughtful/Playful and Confident/Creative.
+  var AXES = [
+    { id: "thoughtful", label: "Thoughtful", u: [0, -1] },
+    { id: "confident", label: "Confident", u: [1, 0] },
+    { id: "playful", label: "Informal / Playful", u: [0, 1] },
+    { id: "creative", label: "Creative", u: [-1, 0] }
+  ];
+  var FILES = {
+    foundation: "audio/foundation.wav", thoughtful: "audio/thoughtful.wav", confident: "audio/confident.wav",
+    playful: "audio/playful.wav", creative: "audio/creative.wav",
+    "drums-low": "audio/drums-low.wav", "drums-mid": "audio/drums-mid.wav", "drums-high": "audio/drums-high.wav",
+    sounddesign: "audio/sounddesign.wav"
+  };
+  var TRANSITION_FILE = "audio/transition.wav";
+  var MIXROWS = [
+    ["foundation", "Foundation", true], ["thoughtful", "Thoughtful"], ["confident", "Confident"], ["playful", "Informal / Playful"], ["creative", "Creative"],
+    ["drums-low", "Drums low"], ["drums-mid", "Drums mid"], ["drums-high", "Drums high"], ["sounddesign", "Sound design"], ["transition", "Transition FX"]
+  ];
+  // The low and mid drum bounces are much quieter than the others, so they get make-up gain.
+  var TRIM = { "drums-low": 3.0, "drums-mid": 1.8 };
+
+  function el(tag, a, text) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in a) e.setAttribute(k, a[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function sm(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+
+  /* ---------- drawing ---------- */
+  var svg = document.getElementById("web");
+  var shape, core, pucks = [], halos = [], valTxt = [], lblTxt = [];
+
+  function diamond(scale) {
+    return AXES.map(function (a) { return (CX + a.u[0] * R * scale) + "," + (CY + a.u[1] * R * scale); }).join(" ");
+  }
+  function build() {
+    [0.2, 0.4, 0.6, 0.8, 1].forEach(function (s) {
+      svg.appendChild(el("polygon", { points: diamond(s), "class": "ring" + (s === 1 ? " outer" : "") }));
+    });
+    AXES.forEach(function (a) {
+      svg.appendChild(el("line", { x1: CX, y1: CY, x2: CX + a.u[0] * R, y2: CY + a.u[1] * R, "class": "axis" }));
+    });
+    AXES.forEach(function (a, i) {
+      var lx = CX + a.u[0] * (R + 16), ly = CY + a.u[1] * (R + 16);
+      var anchor = a.u[0] > 0 ? "start" : a.u[0] < 0 ? "end" : "middle";
+      var dy = a.u[1] < 0 ? -6 : a.u[1] > 0 ? 22 : 5;
+      lblTxt[i] = el("text", { x: lx, y: ly + dy, "text-anchor": anchor, "class": "attr" }, a.label);
+      svg.appendChild(lblTxt[i]);
+      valTxt[i] = el("text", { x: lx, y: ly + dy + (a.u[1] > 0 ? 16 : a.u[1] < 0 ? -18 : 18), "text-anchor": anchor, "class": "val" }, "");
+      svg.appendChild(valTxt[i]);
+    });
+    shape = el("polygon", { points: "", "class": "shape" });
+    svg.appendChild(shape);
+    core = el("circle", { cx: CX, cy: CY, r: 5, "class": "core" });
+    svg.appendChild(core);
+    AXES.forEach(function (a, i) {
+      var g = el("g", { "class": "handle", tabindex: 0, role: "slider", "data-i": i,
+        "aria-label": a.label, "aria-valuemin": 0, "aria-valuemax": 5, "aria-valuenow": 0 });
+      halos[i] = el("circle", { cx: CX, cy: CY, r: 12, "class": "halo", opacity: 0 });
+      g.appendChild(halos[i]);
+      g.appendChild(el("circle", { cx: CX, cy: CY, r: 20, fill: "transparent" }));
+      pucks[i] = el("circle", { cx: CX, cy: CY, r: 9, "class": "puck" });
+      g.appendChild(pucks[i]);
+      svg.appendChild(g);
+    });
+  }
+  build();
+
+  /* ---------- state from cursor ---------- */
+  var vals = [0, 0, 0, 0];   // 0..5 per attribute, same order as AXES. Always starts at 0: foundation only.
+  var levels = [0, 0, 0, 0];     // 0..1
+  var inten = 0;                 // overall energy 0..1, drives drums and sound design
+  var drumMode = "auto";
+  var gains = {};                // target gain per stem
+  var shown = {};                // smoothed gain shown in the mixer
+  var dominant = -1;
+  var lastFire = -99;
+  var flash = 0;
+  var sdOn = true;
+  var fxOn = true;
+  var MANUAL = { off: 0, low: 0.25, mid: 0.6, high: 1 };
+
+  function compute() {
+    var sum2 = 0, mean = 0;
+    AXES.forEach(function (a, i) { levels[i] = vals[i] / 5; sum2 += levels[i] * levels[i]; mean += levels[i] / 4; });
+    inten = drumMode === "auto" ? clamp(mean * 1.6, 0, 1) : MANUAL[drumMode];
+    var norm = 1 / Math.max(1, Math.sqrt(sum2));   // keeps four loud stems from stacking up
+    gains.foundation = 0.9;
+    AXES.forEach(function (a, i) { gains[a.id] = levels[i] * 0.95 * norm; });
+    gains["drums-low"] = sm(0.08, 0.3, inten) * (1 - sm(0.36, 0.6, inten)) * (TRIM["drums-low"]) * 0.55;
+    gains["drums-mid"] = sm(0.3, 0.55, inten) * (1 - sm(0.64, 0.86, inten)) * (TRIM["drums-mid"]) * 0.6;
+    gains["drums-high"] = sm(0.62, 0.88, inten) * 0.85;
+    gains.sounddesign = sdOn ? sm(0.55, 0.95, inten) * 0.8 : 0;
+  }
+
+  function render() {
+    var pts = AXES.map(function (a, i) {
+      var r = levels[i] * R;
+      return (CX + a.u[0] * r) + "," + (CY + a.u[1] * r);
+    });
+    shape.setAttribute("points", pts.join(" "));
+    AXES.forEach(function (a, i) {
+      var r = levels[i] * R, x = CX + a.u[0] * r, y = CY + a.u[1] * r;
+      pucks[i].setAttribute("cx", x); pucks[i].setAttribute("cy", y);
+      halos[i].setAttribute("cx", x); halos[i].setAttribute("cy", y);
+      pucks[i].parentNode.setAttribute("aria-valuenow", vals[i].toFixed(1));
+      valTxt[i].textContent = vals[i] > 0.04 ? vals[i].toFixed(1) : "";
+      lblTxt[i].setAttribute("class", "attr" + (i === dominant ? " on" : ""));
+    });
+    renderBlend();
+  }
+
+  function renderBlend() {
+    var sum = levels.reduce(function (a, b) { return a + b; }, 0);
+    var box = document.getElementById("blend");
+    var tier = inten < 0.2 ? "Drums off" : inten < 0.45 ? "Drums low" : inten < 0.75 ? "Drums mid" : "Drums high";
+    if (drumMode === "auto") tier += " (auto)";
+    if (inten > 0.55 && sdOn) tier += " + sound design";
+    if (sum < 0.06) { box.textContent = drumMode === "auto" ? "Foundation only" : "Foundation + " + tier.toLowerCase(); var s = document.createElement("small"); s.textContent = "Set a point on an axis to bring that attribute in"; box.appendChild(s); return; }
+    var order = AXES.map(function (a, i) { return { n: a.label, v: levels[i] / sum }; })
+      .filter(function (o) { return o.v >= 0.06; }).sort(function (x, y) { return y.v - x.v; });
+    box.textContent = order.map(function (o) { return Math.round(o.v * 100) + "% " + o.n; }).join("  ·  ");
+    var sm2 = document.createElement("small"); sm2.textContent = tier; box.appendChild(sm2);
+  }
+
+  /* ---------- mixer rows ---------- */
+  var rowsEl = document.getElementById("rows"), bars = {};
+  MIXROWS.forEach(function (r) {
+    var row = document.createElement("div"); row.className = "row" + (r[2] ? " fixed" : "");
+    var s = document.createElement("span"); s.textContent = r[1];
+    var t = document.createElement("div"); t.className = "track";
+    var i = document.createElement("i"); t.appendChild(i);
+    row.appendChild(s); row.appendChild(t); rowsEl.appendChild(row);
+    bars[r[0]] = i; shown[r[0]] = 0;
+  });
+  var beatsEl = document.getElementById("beats"), beatDots = [];
+  for (var b = 0; b < 8; b++) { var d = document.createElement("b"); beatsEl.appendChild(d); beatDots.push(d); }
+
+  /* ---------- audio ---------- */
+  var ctx = null, master = null, buffers = {}, nodes = {}, trBuf = null, t0 = 0, started = false, running = false, ready = false;
+  var startBtn = document.getElementById("start"), loadMsg = document.getElementById("loadmsg"), overlay = document.getElementById("overlay");
+
+  function setup() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+      var comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -10; comp.ratio.value = 5; comp.attack.value = 0.01; comp.release.value = 0.25;
+      master = ctx.createGain(); master.gain.value = +document.getElementById("vol").value * 0.8;
+      master.connect(comp); comp.connect(ctx.destination);
+    } catch (e) { loadMsg.textContent = "This browser cannot play Web Audio."; return false; }
+    return true;
+  }
+
+  function load() {
+    if (!setup()) return;
+    var names = Object.keys(FILES), done = 0, total = names.length + 1;
+    function fetchDecode(url) {
+      return fetch(url).then(function (r) {
+        if (!r.ok) throw new Error(url + " " + r.status);
+        return r.arrayBuffer();
+      }).then(function (ab) {
+        return new Promise(function (res, rej) { ctx.decodeAudioData(ab, res, rej); });
+      }).then(function (buf) { done++; loadMsg.textContent = "Loading stems " + done + " of " + total; return buf; });
+    }
+    var jobs = names.map(function (n) { return fetchDecode(FILES[n]).then(function (b) { buffers[n] = b; }); });
+    jobs.push(fetchDecode(TRANSITION_FILE).then(function (b) { trBuf = b; }));
+    Promise.all(jobs).then(function () {
+      ready = true;
+      startBtn.disabled = false; startBtn.textContent = "Start";
+      loadMsg.textContent = "Headphones recommended";
+    }).catch(function (e) {
+      loadMsg.textContent = "Could not load the audio (" + (e && e.message ? e.message : "error") + ").";
+      startBtn.textContent = "Unavailable";
+    });
+  }
+
+  function startAll() {
+    ctx.resume();
+    t0 = ctx.currentTime + 0.15;
+    Object.keys(buffers).forEach(function (n) {
+      var src = ctx.createBufferSource(); src.buffer = buffers[n]; src.loop = true;
+      var g = ctx.createGain(); g.gain.value = 0;
+      src.connect(g); g.connect(master);
+      src.start(t0);
+      nodes[n] = { src: src, gain: g };
+    });
+    started = true; running = true;
+    applyGains(0.4);
+  }
+
+  function applyGains(tau) {
+    if (!started) return;
+    var now = ctx.currentTime;
+    Object.keys(nodes).forEach(function (n) {
+      var g = running ? (gains[n] || 0) : 0;
+      nodes[n].gain.gain.setTargetAtTime(g, now, tau || 0.12);
+    });
+  }
+
+  function fireTransition() {
+    if (!started || !running || !trBuf || !fxOn) return;
+    var now = ctx.currentTime;
+    if (now - lastFire < 4) return;
+    lastFire = now;
+    var src = ctx.createBufferSource(); src.buffer = trBuf;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.9, now);
+    g.gain.setTargetAtTime(0, now + 5.5, 0.4);
+    src.connect(g); g.connect(master);
+    src.start(now, 0.9, 7.5);
+    flash = 1;
+  }
+
+  function checkDominant(silent) {
+    var best = -1, bv = 0.3;
+    levels.forEach(function (v, i) { if (v > bv) { bv = v; best = i; } });
+    if (best < 0) return;                   // nothing strong enough yet
+    if (dominant < 0 || silent) { dominant = best; return; }
+    if (best !== dominant && levels[best] > levels[dominant] + 0.1) {
+      dominant = best;
+      fireTransition();
+    }
+  }
+
+  startBtn.addEventListener("click", function () {
+    if (!ready) return;
+    if (!started) startAll();
+    overlay.hidden = true;
+    svg.focus({ preventScroll: true });
+  });
+  var stopBtn = document.getElementById("stop");
+  stopBtn.addEventListener("click", function () {
+    if (!started) return;
+    running = !running;
+    stopBtn.textContent = running ? "Pause" : "Play";
+    applyGains(running ? 0.3 : 0.08);
+  });
+  document.getElementById("sd-on").addEventListener("change", function (e) {
+    sdOn = e.target.checked;
+    compute(); applyGains(0.2); render();
+  });
+  document.getElementById("fx-on").addEventListener("change", function (e) { fxOn = e.target.checked; });
+  document.getElementById("vol").addEventListener("input", function (e) {
+    if (master) master.gain.setTargetAtTime(+e.target.value * 0.8, ctx.currentTime, 0.05);
+  });
+
+  /* ---------- input ---------- */
+  function setVal(i, v) {
+    vals[i] = clamp(Math.round(v * 10) / 10, 0, 5);
+    compute(); checkDominant(false); applyGains(0.15); render();
+  }
+  function project(ev) {
+    var r = svg.getBoundingClientRect();
+    return [((ev.clientX - r.left) * (W / r.width) - CX) / R, ((ev.clientY - r.top) * (H / r.height) - CY) / R];
+  }
+  function dotFor(pt, i) { return pt[0] * AXES[i].u[0] + pt[1] * AXES[i].u[1]; }
+  var dragAxis = -1;
+  svg.addEventListener("pointerdown", function (ev) {
+    var g = ev.target.closest && ev.target.closest(".handle");
+    var pt = project(ev), best = 0;
+    if (g) best = +g.getAttribute("data-i");
+    else { var bd = -9; AXES.forEach(function (a, i) { var d = dotFor(pt, i); if (d > bd) { bd = d; best = i; } }); }
+    dragAxis = best;
+    try { svg.setPointerCapture(ev.pointerId); } catch (e) {}
+    ev.preventDefault();
+    setVal(best, dotFor(pt, best) * 5);
+  });
+  svg.addEventListener("pointermove", function (ev) {
+    if (dragAxis < 0) return;
+    setVal(dragAxis, dotFor(project(ev), dragAxis) * 5);
+  });
+  function endDrag() { dragAxis = -1; }
+  svg.addEventListener("pointerup", endDrag);
+  svg.addEventListener("pointercancel", endDrag);
+  svg.addEventListener("keydown", function (ev) {
+    var g = ev.target.closest && ev.target.closest(".handle");
+    if (!g) return;
+    var i = +g.getAttribute("data-i"), st = ev.shiftKey ? 1 : 0.25, d = 0;
+    if (ev.key === "ArrowUp" || ev.key === "ArrowRight") d = st;
+    else if (ev.key === "ArrowDown" || ev.key === "ArrowLeft") d = -st;
+    else if (ev.key === "Home") d = -5; else if (ev.key === "End") d = 5;
+    else return;
+    ev.preventDefault();
+    setVal(i, vals[i] + d);
+  });
+  document.getElementById("clear").addEventListener("click", function () {
+    vals = [0, 0, 0, 0]; dominant = -1;
+    compute(); applyGains(0.3); render();
+  });
+  var segBtns = document.querySelectorAll("#drumseg button");
+  segBtns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      drumMode = b.getAttribute("data-d");
+      segBtns.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      compute(); applyGains(0.3); render();
+    });
+  });
+
+  /* ---------- animation ---------- */
+  var beatLen = 60 / BPM;
+  function frame() {
+    var phase = 0, pos = 0;
+    if (started && running) {
+      pos = ((ctx.currentTime - t0) % LOOP + LOOP) % LOOP;
+      var beat = pos / beatLen;
+      phase = beat - Math.floor(beat);
+      var bar = Math.floor(pos / (beatLen * 4));
+      for (var i = 0; i < 8; i++) beatDots[i].className = i <= bar ? "on" : "";
+      if (ctx.currentTime < t0) { phase = 1; }
+    }
+    var pulse = Math.exp(-phase * 5);
+    AXES.forEach(function (a, i) {
+      halos[i].setAttribute("r", 11 + 16 * (1 - pulse));
+      halos[i].setAttribute("opacity", started && running && levels[i] > 0.02 ? 0.75 * pulse * Math.min(1, levels[i] * 1.5) : 0);
+    });
+    core.setAttribute("r", 5 + 3 * pulse);
+    // mixer bars (smoothed)
+    flash *= 0.985;
+    MIXROWS.forEach(function (r) {
+      var n = r[0], target = n === "transition" ? flash : (running || !started ? (gains[n] || 0) : 0);
+      var norm = n === "drums-low" ? target / (TRIM["drums-low"] * 0.55) : n === "drums-mid" ? target / (TRIM["drums-mid"] * 0.6) : target;
+      shown[n] += (norm - shown[n]) * 0.2;
+      bars[n].style.transform = "scaleX(" + clamp(shown[n], 0, 1).toFixed(3) + ")";
+    });
+    requestAnimationFrame(frame);
+  }
+
+  compute(); checkDominant(true); render();
+  requestAnimationFrame(frame);
+  load();
+})();
+</script>
+</body>
+</html>
